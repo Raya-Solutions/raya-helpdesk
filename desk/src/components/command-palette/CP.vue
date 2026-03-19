@@ -36,7 +36,7 @@
               </div>
               <ComboboxOption
                 v-for="item in group.items"
-                :key="`${item.doctype}:${item.name}`"
+                :key="item.key || item.title"
                 v-slot="{ active }"
                 :value="item"
                 class="px-2.5"
@@ -57,6 +57,7 @@
 </template>
 <script setup>
 import { useDevice } from "@/composables";
+import { routeInfoToHref } from "@/composables/useOpsMaturity";
 import { useShortcut } from "@/composables/shortcuts";
 import { isCustomerPortal } from "@/utils";
 import {
@@ -67,25 +68,84 @@ import {
 } from "@headlessui/vue";
 
 import { __ } from "@/translation";
-import { Dialog } from "frappe-ui";
+import { Dialog, call, toast } from "frappe-ui";
 import { computed, h, onBeforeUnmount, onMounted, ref, watch } from "vue";
-import { useRouter } from "vue-router";
+import { useRoute, useRouter } from "vue-router";
 
 import LucideBookOpen from "~icons/lucide/book-open";
+import LucideFileSearch from "~icons/lucide/file-search";
+import LucideLayoutDashboard from "~icons/lucide/layout-dashboard";
+import LucidePanelRightClose from "~icons/lucide/panel-right-close";
+import LucidePlus from "~icons/lucide/plus";
 import LucideTicket from "~icons/lucide/ticket";
+import LucideWorkflow from "~icons/lucide/workflow";
 import CPGroup from "./CPGroup.vue";
 const router = useRouter();
+const route = useRoute();
 const { isMac } = useDevice();
 
 // Reactive data
 const show = defineModel();
 const query = ref("");
 
+const activeTicketId = computed(() => {
+  if (typeof route.params.ticketId === "string") {
+    return route.params.ticketId;
+  }
+
+  if (route.name === "TicketsAgent" && typeof route.query.ticket === "string") {
+    return route.query.ticket;
+  }
+
+  return null;
+});
+
+function normalizeQuery(next) {
+  const query = {
+    ...route.query,
+    ...next,
+  };
+
+  Object.keys(query).forEach((key) => {
+    if (!query[key]) {
+      delete query[key];
+    }
+  });
+
+  return query;
+}
+
+async function handleGpTaskAction() {
+  if (!activeTicketId.value) return;
+
+  try {
+    const response = await call("run_doc_method", {
+      dt: "HD Ticket",
+      dn: activeTicketId.value,
+      method: "ensure_escalated_gp_task",
+    });
+    const routeInfo = response?.route_info;
+
+    toast.success(
+      response?.created
+        ? __("Linked Gameplan task created")
+        : __("Linked Gameplan task is ready")
+    );
+
+    if (routeInfo) {
+      window.location.assign(routeInfoToHref(routeInfo));
+    }
+  } catch (error) {
+    toast.error(error?.message || __("Unable to open linked Gameplan task"));
+  }
+}
+
 // Computed properties
 const navigationItems = computed(() => {
   const items = [];
   if (query.value.startsWith("#")) {
     items.push({
+      key: `ticket:${query.value.slice(1)}`,
       title: __("Go to Ticket #{0}", [query.value.slice(1)]),
       icon: () => h(LucideTicket),
       route: {
@@ -95,12 +155,28 @@ const navigationItems = computed(() => {
     });
   } else {
     items.push({
+      key: "tickets",
       title: __("Tickets"),
       icon: () => h(LucideTicket),
       route: { name: "TicketsAgent" },
     });
   }
+  if (!isCustomerPortal.value) {
+    items.push({
+      key: "dashboard",
+      title: __("Dashboard"),
+      icon: () => h(LucideLayoutDashboard),
+      route: { name: "Dashboard" },
+    });
+    items.push({
+      key: "create-ticket",
+      title: __("Create Ticket"),
+      icon: () => h(LucidePlus),
+      route: { name: "TicketAgentNew" },
+    });
+  }
   items.push({
+    key: "kb",
     title: __("Knowledge Base"),
     icon: () => h(LucideBookOpen),
     route: {
@@ -109,6 +185,38 @@ const navigationItems = computed(() => {
         : "AgentKnowledgeBase",
     },
   });
+
+  if (!isCustomerPortal.value && activeTicketId.value) {
+    items.push({
+      key: `open-ticket:${activeTicketId.value}`,
+      title: __("Open current ticket"),
+      icon: () => h(LucideTicket),
+      route: {
+        name: "TicketAgent",
+        params: { ticketId: activeTicketId.value },
+        query: route.query.view ? { view: route.query.view } : undefined,
+      },
+    });
+    items.push({
+      key: `gp-task:${activeTicketId.value}`,
+      title: __("Open or create linked Gameplan task"),
+      icon: () => h(LucideWorkflow),
+      onSelect: () => handleGpTaskAction(),
+    });
+
+    if (route.name === "TicketsAgent" && route.query.ticket) {
+      items.push({
+        key: `close-ticket:${activeTicketId.value}`,
+        title: __("Close current ticket panel"),
+        icon: () => h(LucidePanelRightClose),
+        onSelect: () =>
+          router.push({
+            name: "TicketsAgent",
+            query: normalizeQuery({ ticket: undefined }),
+          }),
+      });
+    }
+  }
 
   return {
     title: __("Jump to"),
@@ -148,8 +256,10 @@ const onInput = (e) => {
 
 const onSelection = (value) => {
   if (value) {
-    router.push(value.route);
-    hideCommandPalette();
+    Promise.resolve(value.onSelect ? value.onSelect() : router.push(value.route))
+      .finally(() => {
+        hideCommandPalette();
+      });
   }
 };
 

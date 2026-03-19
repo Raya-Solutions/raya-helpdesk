@@ -165,7 +165,7 @@ function firstResponseData() {
     };
   } else {
     firstResponse = {
-      label: "Failed",
+      label: `Overdue`,
       color: "red",
     };
   }
@@ -193,7 +193,7 @@ function resolutionData() {
     };
   } else {
     resolution = {
-      label: "Failed",
+      label: `Overdue`,
       color: "red",
     };
   }

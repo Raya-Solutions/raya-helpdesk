@@ -1,11 +1,17 @@
 import LucideBookOpen from "~icons/lucide/book-open";
 import LucideContact2 from "~icons/lucide/contact-2";
 import LucideTicket from "~icons/lucide/ticket";
+import LucideLayoutList from "~icons/lucide/layout-list";
 import { OrganizationsIcon } from "../icons";
 import PhoneIcon from "../icons/PhoneIcon.vue";
 import { __ } from "@/translation";
 
 export const agentPortalSidebarOptions = [
+  {
+    label: __("My Work"),
+    icon: LucideLayoutList,
+    to: "MyWork",
+  },
   {
     label: __("Tickets"),
     icon: LucideTicket,

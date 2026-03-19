@@ -108,6 +108,12 @@ const routes = [
     component: () => import("@/pages/dashboard/Dashboard.vue"),
   },
   {
+    path: "/my-work",
+    name: "MyWork",
+    component: () => import("@/pages/MyWork.vue"),
+  },
+
+  {
     path: "/call-logs",
     name: "CallLogs",
     component: () => import("@/pages/call-logs/CallLogs.vue"),

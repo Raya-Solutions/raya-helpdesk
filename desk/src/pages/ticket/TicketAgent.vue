@@ -1,7 +1,15 @@
 <template>
-  <div v-if="ticket.doc?.name" class="flex-1">
-    <TicketHeader :viewers="viewers" />
-    <div class="h-full flex overflow-hidden">
+  <div
+    v-if="ticket.doc?.name"
+    :data-helpdesk-detail="embedded ? '' : null"
+    class="flex min-h-0 flex-1 flex-col"
+  >
+    <TicketHeader
+      :viewers="viewers"
+      :embedded="embedded"
+      @close="emit('close')"
+    />
+    <div class="min-h-0 flex flex-1 overflow-hidden">
       <div class="flex-1 flex flex-col overflow-hidden">
         <!-- Tabs & Communication Area -->
         <TicketActivityPanel />
@@ -39,21 +47,35 @@ import {
   TicketSymbol,
 } from "@/types";
 import { createResource, toast, usePageMeta } from "frappe-ui";
-import { computed, onBeforeUnmount, onMounted, provide, ref, watch } from "vue";
+import {
+  computed,
+  onBeforeUnmount,
+  onMounted,
+  provide,
+  ref,
+  watch,
+} from "vue";
 import { useRoute } from "vue-router";
 import { showCommentBox, showEmailBox } from "./modalStates";
 
 const telephonyStore = useTelephonyStore();
 const { $socket } = globalStore();
 
-const props = defineProps({
-  ticketId: {
-    type: String,
-    required: true,
-  },
-});
+const props = withDefaults(
+  defineProps<{
+    ticketId: string;
+    embedded?: boolean;
+  }>(),
+  {
+    embedded: false,
+  }
+);
+const emit = defineEmits<{
+  close: [];
+}>();
 const route = useRoute();
 const showPhoneModal = ref(false);
+const embedded = computed(() => props.embedded);
 
 const ticketComposable = computed(() => useTicket(props.ticketId));
 const ticket = computed(() => ticketComposable.value.ticket);
@@ -101,20 +123,36 @@ provide("makeCall", () => {
     docname: props.ticketId,
   });
 });
-const viewerComposable = computed(() => useActiveViewers(ticket.value.name));
+const viewerComposable = computed(() => useActiveViewers(props.ticketId));
 const viewers = computed(
   () => viewerComposable.value.currentViewers[props.ticketId] || []
 );
-const { startViewing, stopViewing } = viewerComposable.value;
+
+function startViewing(ticketId: string) {
+  viewerComposable.value.startViewing(ticketId);
+}
+
+function stopViewing(ticketId: string) {
+  viewerComposable.value.stopViewing(ticketId);
+}
 
 // handling for faster navigation between tickets
 watch(
-  () => route.params.ticketId,
+  () => props.ticketId,
   (newTicketId, oldTicketId) => {
-    if (newTicketId === oldTicketId) return;
+    if (!newTicketId || newTicketId === oldTicketId) return;
 
-    if (oldTicketId) stopViewing(oldTicketId as string);
-    startViewing(newTicketId as string);
+    if (oldTicketId) stopViewing(String(oldTicketId));
+    startViewing(String(newTicketId));
+
+    ticketsToNavigate.update({
+      params: {
+        ticket: String(newTicketId),
+        current_view: route.query.view as string,
+      },
+    });
+    ticketsToNavigate.reload();
+    ticket.value.markSeen.reload();
   },
   { immediate: true }
 );
@@ -127,15 +165,6 @@ type TicketUpdateData = {
 };
 
 onMounted(() => {
-  ticketsToNavigate.update({
-    params: {
-      ticket: props.ticketId,
-      current_view: route.query.view as string,
-    },
-  });
-  ticketsToNavigate.reload();
-  ticket.value.markSeen.reload();
-
   $socket.on("ticket_update", (data: TicketUpdateData) => {
     if (data.ticket_id === ticket.value?.name) {
       // Notify the user about the update
@@ -167,6 +196,9 @@ onBeforeUnmount(() => {
 });
 
 usePageMeta(() => {
+  if (props.embedded) {
+    return {};
+  }
   return {
     title: props.ticketId,
   };

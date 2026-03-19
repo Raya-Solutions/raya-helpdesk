@@ -1,5 +1,5 @@
 <template>
-  <div>
+  <div class="flex min-h-0 flex-1 flex-col">
     <LayoutHeader>
       <template #left-header>
         <ViewBreadcrumbs
@@ -22,23 +22,28 @@
         </RouterLink>
       </template>
     </LayoutHeader>
-    <ListViewBuilder
-      ref="listViewRef"
-      :options="options"
-      @empty-state-action="
-        () =>
-          $router.push({
-            name: isCustomerPortal ? 'TicketNew' : 'TicketAgentNew',
-          })
-      "
-      @row-click="
-        (row) =>
-          $router.push({
-            name: isCustomerPortal ? 'TicketCustomer' : 'TicketAgent',
-            params: { ticketId: row },
-          })
-      "
-    />
+    <div class="flex min-h-0 flex-1 gap-4">
+      <div class="min-w-0 flex-1">
+        <ListViewBuilder
+          ref="listViewRef"
+          :options="options"
+          @empty-state-action="openNewTicket"
+          @row-click="handleRowClick"
+        />
+      </div>
+      <aside
+        v-if="splitTicketId"
+        data-helpdesk-split-panel
+        class="hidden min-w-[34rem] shrink-0 overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-sm xl:flex xl:w-[42rem]"
+      >
+        <TicketAgent
+          :key="splitTicketId"
+          :ticket-id="splitTicketId"
+          embedded
+          @close="closeSplitTicket"
+        />
+      </aside>
+    </div>
     <ExportModal
       v-model="showExportModal"
       :rowCount="$refs.listViewRef?.list?.data?.total_count ?? 0"
@@ -66,8 +71,10 @@ import {
 import ExportModal from "@/components/ticket/ExportModal.vue";
 import ViewBreadcrumbs from "@/components/ViewBreadcrumbs.vue";
 import ViewModal from "@/components/ViewModal.vue";
+import { useScreenSize } from "@/composables/screen";
 import { currentView, useView } from "@/composables/useView";
 import { dayjs } from "@/dayjs";
+import TicketAgent from "@/pages/ticket/TicketAgent.vue";
 import { useAuthStore } from "@/stores/auth";
 import { globalStore } from "@/stores/globalStore";
 import { useTicketStatusStore } from "@/stores/ticketStatus";
@@ -80,6 +87,7 @@ import { useRoute, useRouter } from "vue-router";
 
 const router = useRouter();
 const route = useRoute();
+const { isMobileView } = useScreenSize();
 
 const {
   getCurrentUserViews,
@@ -111,7 +119,12 @@ const selectBannerActions = [
   },
 ];
 
-const options = {
+const splitTicketId = computed(() => {
+  if (isCustomerPortal.value || isMobileView.value) return null;
+  return typeof route.query.ticket === "string" ? route.query.ticket : null;
+});
+
+const options = computed(() => ({
   doctype: "HD Ticket",
   columnConfig: {
     subject: {
@@ -164,17 +177,68 @@ const options = {
   showSelectBanner: true,
   selectBannerActions,
   emptyState: {
-    title: __("No Tickets Found"),
+    title: __("No tickets match this view"),
     icon: h(TicketIcon, {
       class: "h-10 w-10",
     }),
   },
   rowRoute: {
-    name: isCustomerPortal.value ? "TicketCustomer" : "TicketAgent",
+    name:
+      !isCustomerPortal.value && !isMobileView.value
+        ? "TicketsAgent"
+        : isCustomerPortal.value
+          ? "TicketCustomer"
+          : "TicketAgent",
     prop: "ticketId",
+    queryProp:
+      !isCustomerPortal.value && !isMobileView.value ? "ticket" : undefined,
   },
   hideColumnSetting: false,
-};
+}));
+
+function normalizeListQuery(nextQuery: Record<string, string | undefined>) {
+  const query = {
+    ...route.query,
+    ...nextQuery,
+  } as Record<string, string | undefined>;
+
+  Object.keys(query).forEach((key) => {
+    if (!query[key]) {
+      delete query[key];
+    }
+  });
+
+  return query;
+}
+
+function openNewTicket() {
+  router.push({
+    name: isCustomerPortal.value ? "TicketNew" : "TicketAgentNew",
+  });
+}
+
+function handleRowClick(ticketId: string) {
+  if (isCustomerPortal.value || isMobileView.value) {
+    router.push({
+      name: isCustomerPortal.value ? "TicketCustomer" : "TicketAgent",
+      params: { ticketId },
+      query: route.query.view ? { view: route.query.view as string } : undefined,
+    });
+    return;
+  }
+
+  router.replace({
+    name: "TicketsAgent",
+    query: normalizeListQuery({ ticket: ticketId }),
+  });
+}
+
+function closeSplitTicket() {
+  router.replace({
+    name: "TicketsAgent",
+    query: normalizeListQuery({ ticket: undefined }),
+  });
+}
 
 function handle_response_by_field(row: any, item: string) {
   if (!row.first_responded_on && dayjs(item).isBefore(new Date())) {

@@ -10,7 +10,7 @@
           @click="togglePopover()"
         >
           <p v-if="assignees.loading || assignees.data?.length === 0">
-            {{ __("No assignees") }}
+            {{ __("Assign agent") }}
           </p>
           <div
             v-else-if="assignees.data?.length >= 1"

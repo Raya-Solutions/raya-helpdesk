@@ -7,6 +7,8 @@
     />
     <div class="flex-1 max-h-full">
       <TicketDetailsTab v-if="currentTab === 'details'" />
+      <TicketRelatedTab v-else-if="currentTab === 'related'" />
+      <TicketCustomerOpsTab v-else-if="currentTab === 'customer'" />
       <TicketContactTab v-else />
     </div>
   </Resizer>
@@ -18,6 +20,8 @@ import { ref } from "vue";
 import Resizer from "../Resizer.vue";
 import TicketContactTab from "./TicketContactTab.vue";
 import TicketDetailsTab from "./TicketDetailsTab.vue";
+import TicketRelatedTab from "./TicketRelatedTab.vue";
+import TicketCustomerOpsTab from "./TicketCustomerOpsTab.vue";
 
 const currentTab = ref("details");
 const tabs = [
@@ -28,6 +32,14 @@ const tabs = [
   {
     label: "Contact",
     value: "contact",
+  },
+  {
+    label: "Related",
+    value: "related",
+  },
+  {
+    label: "Customer",
+    value: "customer",
   },
 ];
 </script>

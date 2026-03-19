@@ -121,7 +121,7 @@ const firstResponse = computed(() => {
       ticket.value.doc.response_by
     );
     return {
-      label: `Failed by ${responseBy}`,
+      label: `Overdue by ${responseBy}`,
       color: "red",
       date: ticket.value.doc.response_by,
     };
@@ -174,7 +174,7 @@ const resolutionBy = computed(() => {
       ticket.value.doc?.resolution_by
     );
     return {
-      label: `Failed by ${resolutionBy}`,
+      label: `Overdue by ${resolutionBy}`,
       color: "red",
       date: ticket.value.doc?.resolution_by,
     };

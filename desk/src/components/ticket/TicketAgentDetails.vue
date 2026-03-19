@@ -84,7 +84,7 @@ const firstResponseBadge = computed(() => {
     };
   } else {
     firstResponse = {
-      label: "Failed",
+      label: `Overdue by ${formatTime(dayjs().diff(dayjs(props.ticket.response_by), "s"))}`,
       color: "red",
       date: props.ticket.response_by,
     };
@@ -132,7 +132,7 @@ const resolutionBadge = computed(() => {
     };
   } else {
     resolution = {
-      label: "Failed",
+      label: `Overdue by ${formatTime(dayjs().diff(dayjs(props.ticket.resolution_by), "s"))}`,
       color: "red",
       date: props.ticket.resolution_by,
     };

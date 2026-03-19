@@ -41,8 +41,15 @@
       resizeColumn: false,
       getRowRoute: (row) => ({
         name: options.rowRoute?.name,
-        params: { [options.rowRoute?.prop]: row.name },
-        query: { view: route.query?.view },
+        params: options.rowRoute?.queryProp
+          ? undefined
+          : { [options.rowRoute?.prop]: row.name },
+        query: {
+          view: route.query?.view,
+          ...(options.rowRoute?.queryProp
+            ? { [options.rowRoute.queryProp]: row.name }
+            : {}),
+        },
       }),
       emptyState,
     }"

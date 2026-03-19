@@ -114,6 +114,10 @@ export interface HDTicket extends DocType {
   status_category?: string;
   /** Ticket raised outside working hours: Check */
   raised_outside_working_hours: 0 | 1;
+  /** Escalated GP Task: Link (GP Task) */
+  om_escalated_gp_task?: string;
+  /** OM Epic: Link (OM Epic) */
+  om_epic?: string;
 }
 
 // Last updated: 2024-03-23 16:01:27.847608
