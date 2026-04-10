@@ -29,6 +29,10 @@ export const useTicket = (ticketId: string): MapValue => {
         whitelistedMethods: {
           markSeen: "mark_seen",
           ensureEscalatedGpTask: "ensure_escalated_gp_task",
+          getIncidentSummary: "get_incident_summary",
+          declareIncident: "declare_incident",
+          updateIncident: "update_incident",
+          resolveIncident: "resolve_incident",
         },
         setValue: {
           onSuccess: () => {

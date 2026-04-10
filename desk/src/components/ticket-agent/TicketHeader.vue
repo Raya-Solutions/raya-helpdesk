@@ -18,6 +18,18 @@
       <template #right-header>
         <div class="flex gap-2 items-center">
           <Button
+            data-helpdesk-ticket-action="incident"
+            :label="incidentActionLabel"
+            :variant="incidentDeclared ? 'subtle' : 'solid'"
+            theme="red"
+            :loading="ticket.declareIncident?.loading"
+            @click="handleIncidentAction"
+          >
+            <template #prefix>
+              <FeatherIcon :name="incidentActionIcon" class="h-4 w-4" />
+            </template>
+          </Button>
+          <Button
             data-helpdesk-ticket-action="gp-task"
             :label="gpTaskActionLabel"
             variant="solid"
@@ -111,6 +123,7 @@
         </div>
         <div class="flex flex-wrap items-center gap-3 text-xs text-gray-600">
           <span>{{ gpTaskShortcutHint }}</span>
+          <span>{{ incidentShortcutHint }}</span>
           <span v-if="embedded">{{ __("Esc closes the split panel") }}</span>
         </div>
       </div>
@@ -159,6 +172,7 @@ import {
   PropType,
   ref,
   useTemplateRef,
+  watch,
   watchEffect,
 } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -339,6 +353,33 @@ const gpTaskShortcutHint = computed(() =>
     : __("Shift+G creates a linked Gameplan task")
 );
 
+const incidentSummary = computed(() => ticket.value?.getIncidentSummary?.data || null);
+const incidentStatus = computed(() => incidentSummary.value?.status || null);
+const incidentDeclared = computed(() => Boolean(incidentStatus.value?.is_declared));
+const incidentActionLabel = computed(() => {
+  if (!incidentDeclared.value) {
+    return __("Declare incident");
+  }
+
+  const severity = incidentStatus.value?.severity;
+  const phase = incidentStatus.value?.phase;
+  if (severity && phase) {
+    return __("Incident: {0} · {1}", [severity, phase]);
+  }
+  if (phase) {
+    return __("Incident: {0}", [phase]);
+  }
+  return __("Open incident command");
+});
+const incidentActionIcon = computed(() =>
+  incidentDeclared.value ? "radio" : "alert-triangle"
+);
+const incidentShortcutHint = computed(() =>
+  incidentDeclared.value
+    ? __("Shift+I opens incident command")
+    : __("Shift+I declares an incident")
+);
+
 const linkedRecordPills = computed(() => {
   const pills: Array<{ label: string; href?: string }> = [];
   const context = navigation.data?.context;
@@ -370,7 +411,6 @@ const customizationCtx = computed(() => ({
   createToast: toast.create,
 }));
 
-// to manage the correct  customization context for actions, happens because of navigation between tickets using buttons
 watchEffect(async () => {
   if (customizations.value?.data) {
     await setupCustomizations(
@@ -385,16 +425,76 @@ watchEffect(async () => {
   }
 });
 
+watch(
+  () => [
+    ticket.value?.doc?.name,
+    ticket.value?.doc?.om_escalated_gp_task,
+    ticket.value?.doc?.om_epic,
+  ],
+  ([value]) => {
+    if (!value) return;
+    navigation.submit({
+      doctype: "HD Ticket",
+      name: String(value),
+    });
+    if (!ticket.value?.getIncidentSummary) return;
+    ticket.value.getIncidentSummary.submit().catch(() => null);
+  },
+  { immediate: true }
+);
+
+function normalizeQuery(next: Record<string, string | undefined>) {
+  const query = {
+    ...route.query,
+    ...next,
+  } as Record<string, string | undefined>;
+
+  Object.keys(query).forEach((key) => {
+    if (!query[key]) {
+      delete query[key];
+    }
+  });
+
+  return query;
+}
+
 function openRoute(href?: string) {
   if (!href) return;
   window.location.assign(href);
+}
+
+function openIncidentPanel() {
+  const baseQuery = normalizeQuery({
+    view: typeof route.query.view === "string" ? route.query.view : undefined,
+    opsTab: "customer",
+  });
+
+  if (route.name === "TicketAgent") {
+    router.push({
+      name: "TicketAgent",
+      params: { ticketId: ticket.value.doc.name },
+      query: baseQuery,
+    });
+    return;
+  }
+
+  router.push({
+    name: "TicketsAgent",
+    query: normalizeQuery({
+      ...baseQuery,
+      ticket: ticket.value.doc.name,
+    }),
+  });
 }
 
 function openFullPage() {
   router.push({
     name: "TicketAgent",
     params: { ticketId: ticket.value.doc.name },
-    query: route.query.view ? { view: route.query.view as string } : undefined,
+    query: normalizeQuery({
+      view: route.query.view ? String(route.query.view) : undefined,
+      opsTab: route.query.opsTab ? String(route.query.opsTab) : undefined,
+    }),
   });
 }
 
@@ -418,6 +518,27 @@ async function handleGpTaskAction() {
   );
 }
 
+async function handleIncidentAction() {
+  if (incidentDeclared.value) {
+    openIncidentPanel();
+    return;
+  }
+
+  try {
+    await ticket.value.declareIncident.submit();
+    ticket.value.reload();
+    await navigation.submit({
+      doctype: "HD Ticket",
+      name: ticket.value.doc.name,
+    });
+    await ticket.value.getIncidentSummary.submit();
+    toast.success(__("Incident declared and linked work is ready"));
+    openIncidentPanel();
+  } catch (error) {
+    toast.error(error?.message || __("Unable to declare incident"));
+  }
+}
+
 function shortcutsBlocked(target: EventTarget | null) {
   if (!(target instanceof HTMLElement)) return false;
   return Boolean(
@@ -433,6 +554,12 @@ function handleKeydown(event: KeyboardEvent) {
   if (event.shiftKey && event.key.toLowerCase() === "g") {
     event.preventDefault();
     handleGpTaskAction();
+    return;
+  }
+
+  if (event.shiftKey && event.key.toLowerCase() === "i") {
+    event.preventDefault();
+    handleIncidentAction();
     return;
   }
 
