@@ -114,18 +114,6 @@
         :isSidebarCollapsed="!isExpanded"
         appName="helpdesk"
       />
-      <SidebarLink
-        v-if="isOnboardingStepsCompleted && !isCustomerPortal"
-        :icon="HelpIcon"
-        :label="__('Help')"
-        :is-expanded="isExpanded"
-        @click="
-          () => {
-            showHelpModal = minimize ? true : !showHelpModal;
-            minimize = !showHelpModal;
-          }
-        "
-      />
 
       <SidebarLink
         :icon="isExpanded ? LucideArrowLeftFromLine : LucideArrowRightFromLine"
@@ -141,19 +129,6 @@
     />
     <SettingsModal v-model="showSettingsModal" />
     <ShortcutsModal v-model="showShortcutsModal" />
-    <HelpModal
-      v-if="showHelpModal"
-      v-model="showHelpModal"
-      v-model:articles="articles"
-      appName="helpdesk"
-      title="Frappe Helpdesk"
-      :logo="logo"
-      docsLink="https://docs.frappe.io/helpdesk"
-      :afterSkip="(step: string) => capture('onboarding_step_skipped_' + step)"
-      :afterSkipAll="() => capture('onboarding_steps_skipped')"
-      :afterReset="(step: string) => capture('onboarding_step_reset_' + step)"
-      :afterResetAll="() => capture('onboarding_steps_reset')"
-    />
     <IntermediateStepModal
       v-model="showIntermediateModal"
       :currentStep="currentStep"
@@ -163,7 +138,6 @@
 </template>
 
 <script setup lang="ts">
-import HDLogo from "@/assets/logos/HDLogo.vue";
 import { Section, SidebarLink } from "@/components";
 import Apps from "@/components/Apps.vue";
 import CP from "@/components/command-palette/CP.vue";
@@ -184,20 +158,16 @@ import {
 import { useAuthStore } from "@/stores/auth";
 import { useNotificationStore } from "@/stores/notification";
 import { useSidebarStore } from "@/stores/sidebar";
-import { capture } from "@/telemetry";
 import { isCustomerPortal } from "@/utils";
 import { call } from "frappe-ui";
 import {
   GettingStartedBanner,
-  HelpModal,
   IntermediateStepModal,
   minimize,
-  showHelpModal,
   TrialBanner,
   useOnboarding,
 } from "frappe-ui/frappe";
 
-import { HelpIcon } from "frappe-ui/icons";
 import { storeToRefs } from "pinia";
 import { computed, h, markRaw, onMounted, ref } from "vue";
 import { useRoute, useRouter } from "vue-router";
@@ -329,11 +299,6 @@ const agentPortalDropdown = computed(() => [
     onClick: () => window.open("https://t.me/frappedesk"),
   },
   {
-    icon: "book-open",
-    label: __("Docs"),
-    onClick: () => window.open("https://docs.frappe.io/helpdesk"),
-  },
-  {
     label: __("Login to Frappe Cloud"),
     icon: FrappeCloudIcon,
     onClick: () => confirmLoginToFrappeCloud(),
@@ -378,14 +343,6 @@ function isActiveTab(to: any) {
 function openCommandPalette() {
   showCommandPalette.value = true;
 }
-
-const logo = h(
-  HDLogo,
-  {
-    class: "h-12 w-12",
-  },
-  null
-);
 
 const showOnboardingBanner = computed(() => {
   return (
@@ -524,83 +481,6 @@ const steps = [
   },
 ];
 
-const articles = ref([
-  {
-    title: "Introduction",
-    opened: false,
-    subArticles: [
-      { name: "introduction", title: "Introduction" },
-      { name: "setting-up", title: "Setting up" },
-    ],
-  },
-  {
-    title: "Getting Started",
-    opened: false,
-    subArticles: [
-      {
-        name: "lesson-1-your-first-ticket",
-        title: "Creating a ticket",
-      },
-      {
-        name: "lesson-2understanding-ticket-view",
-        title: "Understanding ticket view",
-      },
-      {
-        name: "lesson-3-agents-teams",
-        title: "Agents & Teams",
-      },
-      {
-        name: "customers-contacts",
-        title: "Customers & Contacts",
-      },
-      {
-        name: "lesson-4-knowledge-base",
-        title: "Knowledge Base",
-      },
-      {
-        name: "customer-portal",
-        title: "Customer Portal",
-      },
-    ],
-  },
-  {
-    title: "Masters",
-    opened: false,
-    subArticles: [
-      { name: "ticket", title: "Ticket" },
-      { name: "agent", title: "Agent" },
-      { name: "team", title: "Team" },
-      { name: "contact", title: "Contact" },
-      { name: "customer", title: "Customer" },
-      { name: "knowledge-base", title: "Knowledge Base" },
-      { name: "saved-replies", title: "Saved Replies" },
-      { name: "service-level-agreement", title: "Service Level Agreement" },
-      { name: "ticket-type", title: "Ticket Type" },
-      { name: "ticket-priority", title: "Ticket Priority" },
-    ],
-  },
-  {
-    title: "Customizations",
-    opened: false,
-    subArticles: [
-      { name: "custom-actions", title: "Custom Actions" },
-      { name: "field-dependency", title: "Field Dependency" },
-      { name: "custom-views", title: "Custom Views" },
-      {
-        name: "settings",
-        title: "Settings",
-      },
-    ],
-  },
-  {
-    title: "Frappe Helpdesk Mobile",
-    opened: false,
-    subArticles: [
-      { name: "pwa-installation", title: "Mobile App Installation" },
-    ],
-  },
-]);
-
 const showIntermediateModal = ref(false);
 const currentStep = ref({});
 
@@ -641,9 +521,6 @@ async function getGeneralCategory() {
 function setUpOnboarding() {
   if (!authStore.isManager) return;
   setUp(steps);
-  useShortcut({ key: "h", meta: true }, () => {
-    showHelpModal.value = !showHelpModal.value;
-  });
 }
 
 onMounted(() => {
